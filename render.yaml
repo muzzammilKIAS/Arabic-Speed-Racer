@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: arabic-speed-racer
+    env: node
+    buildCommand: npm install
+    startCommand: node server.cjs
+    plan: free
+    healthCheckPath: /api/info
+    envVars:
+      - key: NODE_ENV
+        value: production
