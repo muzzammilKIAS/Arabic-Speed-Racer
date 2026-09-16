@@ -1,0 +1,22 @@
+{
+  "name": "arabic-speed-racer",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Arabic arcade racing with an in-memory classroom multiplayer server",
+  "scripts": {
+    "start": "node server.cjs",
+    "build": "node scripts/build-scene.cjs && python3 build.py",
+    "test": "node tests/engine.test.cjs && node tests/multiplayer.test.cjs",
+    "test:browser": "node tests/browser.test.cjs",
+    "test:offline": "node tests/standalone.test.cjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "three": "^0.186.0",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.63.0"
+  }
+}
