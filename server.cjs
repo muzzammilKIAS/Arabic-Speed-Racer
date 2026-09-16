@@ -2,6 +2,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),os=require('node:os'),crypto=require('node:crypto');
 const {WebSocketServer,WebSocket}=require('ws'),QRCode=require('qrcode');
 function createServer({port=Number(process.env.PORT)||3000,host='0.0.0.0'}={}){
+  const publicUrl=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||process.env.VERCEL_URL||null;
   const context={console,Math,Date,localStorage:{getItem:()=>null,setItem:()=>{}}};context.window=context;vm.createContext(context);
   for(const f of ['data','questions','core'])vm.runInContext(fs.readFileSync(path.join(__dirname,'dist/js',f+'.js'),'utf8'),context);
   const A=context.ASR,rooms=new Map(),root=path.join(__dirname,'dist');
@@ -13,8 +14,7 @@ function createServer({port=Number(process.env.PORT)||3000,host='0.0.0.0'}={}){
       if(url.pathname==='/api/info'){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(JSON.stringify({classroom:true,addresses:addresses(),maxPlayers:10}));}
       if(url.pathname==='/api/qr'){
         const code=url.searchParams.get('room');if(!rooms.has(code)){res.writeHead(404);return res.end('Room not found');}
-        // The encoded URL is generated from our known local addresses, never from arbitrary input.
-        const requested=url.searchParams.get('address'),base=addresses().find(a=>a===requested)||addresses()[0];
+        const requested=url.searchParams.get('address'),base=publicUrl||addresses().find(a=>a===requested)||addresses()[0];
         const svg=await QRCode.toString(base+'/?join='+code,{type:'svg',margin:1,color:{dark:'#082c20',light:'#f1f5db'},errorCorrectionLevel:'M'});
         res.setHeader('Content-Type','image/svg+xml');res.setHeader('Cache-Control','no-store');return res.end(svg);
       }
@@ -24,7 +24,7 @@ function createServer({port=Number(process.env.PORT)||3000,host='0.0.0.0'}={}){
       if(req.method==='HEAD')return res.end();fs.createReadStream(filename).pipe(res);
     }catch(error){res.writeHead(400);res.end('Invalid request');}
   });
-  function addresses(){const actual=server.address()?.port||port;const external=Object.values(os.networkInterfaces()).flat().filter(x=>x.family==='IPv4'&&!x.internal&&!x.address.startsWith('169.254.')).map(x=>'http://'+x.address+':'+actual);return [...external,'http://localhost:'+actual];}
+  function addresses(){const actual=server.address()?.port||port;const external=Object.values(os.networkInterfaces()).flat().filter(x=>x.family==='IPv4'&&!x.internal&&!x.address.startsWith('169.254.')).map(x=>'http://'+x.address+':'+actual);const local=[...external,'http://localhost:'+actual];return publicUrl?[publicUrl,...local]:local;}
   const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
   server.on('upgrade',(req,socket,head)=>{try{const origin=req.headers.origin;if(new URL(req.url,'http://localhost').pathname!=='/ws'||(origin&&new URL(origin).host!==req.headers.host)){socket.destroy();return;}wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req));}catch{socket.destroy();}});
   const send=(ws,msg)=>{if(ws?.readyState===WebSocket.OPEN&&ws.bufferedAmount<150000)ws.send(JSON.stringify(msg));};
